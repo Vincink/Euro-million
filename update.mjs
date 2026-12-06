@@ -9,7 +9,7 @@ for (const f of process.argv.slice(2)) {
   const H = L[0].split(sep).map(h => h.trim().toLowerCase());
   const di = H.findIndex(h => h.includes("date_de_tirage") || h === "date");
   const b = [1,2,3,4,5].map(i => H.indexOf("boule_" + i)), e = [1,2].map(i => H.indexOf("etoile_" + i));
-  const gi = []; H.forEach((h, i) => { const m = h.match(/^rapport_du_rang(\d+)$/); if (m) gi[+m[1] - 1] = i; });
+  const gi = []; H.forEach((h, i) => { const m = h.match(/^rapport_du_rang(\d+)_euro_millions$/); if (m) gi[+m[1] - 1] = i; });
   const hasG = gi.length > 0;
   console.log(hasG ? "Colonnes de gains trouvées : " + gi.length : "Aucune colonne de gains. Colonnes du CSV : " + H.join(", "));
   const num = v => { const x = parseFloat(String(v ?? "").replace(/\s/g, "").replace(",", ".")); return isNaN(x) ? 0 : x; };
