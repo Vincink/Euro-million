@@ -85,7 +85,7 @@ function vG(){
 <button class="btn s" data-a="edit" data-id="${g.id}">Modifier</button><button class="btn s" data-a="dup" data-id="${g.id}">Dupliquer</button><button class="btn d" data-a="del" data-id="${g.id}">Supprimer</button></div>`).join(""):'<p class="mut">Aucune grille pour l\'instant. Choisissez vos numéros ci-dessus pour commencer.</p>';
   return`<div class="card"><h2>${ed?"Modifier la grille":"Nouvelle grille"}</h2><form id="fg"><label>Nom <input id="gn" maxlength="40" value="${esc(ed?S.g.find(g=>g.id===ed).name:"")}" placeholder="Ma grille"></label>
 <p class="mut">Numéros (5 à 10, de 1 à 50) puis étoiles (2 à 5, de 1 à 12)</p>${picker()}<p id="inf" class="mut">${info()}</p><p class="err" role="alert">${esc(msg)}</p>
-<button class="btn" type="submit">${ed?"Enregistrer":"Ajouter la grille"}</button>${ed?'<button class="btn s" type="button" data-a="cancel">Annuler</button>':""}</form></div>${list}`}
+<button class="btn" type="submit">${ed?"Enregistrer":"Ajouter la grille"}</button>${ed?'<button class="btn s" type="button" data-a="cancel">Annuler</button>':""}</form></div>${tkCard()}${list}`}
 function vT(){
   const L=[...S.t].sort((a,b)=>b.d.localeCompare(a.d))[0];
   const ni=Array.from({length:5},(_,i)=>`<input class="tn" type="number" min="1" max="50" aria-label="Numéro ${i+1}" value="${L?L.n[i]:""}" style="width:60px">`).join(" "),ei=[1,2].map(i=>`<input class="te" type="number" min="1" max="12" aria-label="Étoile ${i}" value="${L?L.e[i-1]:""}" style="width:60px">`).join(" ");
@@ -166,6 +166,12 @@ document.addEventListener("click",e=>{
   else if(a==="dup"){S.g.push({...g,id:uid(),since:today(),name:g.name+" (copie)"});save();render()}
   else if(a==="del"){S.g=S.g.filter(x=>x.id!==id);save();render()}
   else if(a==="delt"){S.t=S.t.filter(x=>x.id!==id);save();render()}
+  else if(a==="tkadd"){const L=($("#tk").value||"").split(/\r?\n/).filter(x=>x.trim()),d=$("#tkd").value||today(),ok=[],bad=[];
+    const v=(r,m,lo,hi)=>r.length>=lo&&r.length<=hi&&new Set(r).size===r.length&&r.every(x=>x>=1&&x<=m),q=x=>(x.match(/\d+/g)||[]).map(Number);
+    L.forEach((l,i)=>{const p=l.split("+"),n=q(p[0]),e=q(p.slice(1).join(" "));v(n,50,5,10)&&v(e,12,2,5)?ok.push({n:sorted(n),e:sorted(e)}):bad.push(i+1)});
+    if(bad.length)return void($("#tke").textContent="Ligne(s) invalide(s) : "+bad.join(", ")+". Format : 5 à 10 numéros de 1 à 50, un « + », puis 2 à 5 étoiles de 1 à 12.");
+    if(!ok.length)return void($("#tke").textContent="Rien à ajouter.");
+    ok.forEach(x=>S.g.push({id:uid(),name:"Ticket "+(S.g.length+1),n:x.n,e:x.e,since:d,times:1,win:0}));save();render()}
   else if(a==="gen"){if(!S.t.length)return;GM=$("#gm").value;GC=+$("#gc").value;const st=stats();GEN=Array.from({length:GC},()=>genGrid(GM,st));render()}
   else if(a==="addgen"){const x=GEN[+b.dataset.i];S.g.push({id:uid(),name:"Générée "+(S.g.length+1),n:x.n,e:x.e,since:today(),times:1,win:0});save();b.disabled=true;b.textContent="Ajoutée ✓"}
   else if(a==="exj")$("#jx").value=JSON.stringify(S,null,1);
@@ -196,6 +202,31 @@ document.addEventListener("submit",e=>{e.preventDefault();msg="";
 document.addEventListener("change",e=>{const t=e.target;
   if(t.id==="ct"){cd=t.value;render()}
   if(t.dataset.f==="since"){const g=S.g.find(x=>x.id===t.dataset.id);if(t.value)g.since=t.value;save();render()}});
+// ---------- Ticket photographié (lecture de texte dans le navigateur) ----------
+function tkCard(){return`<div class="card"><h2>Ajouter depuis un ticket</h2><p class="mut">Photographiez le ticket ou choisissez une photo, vérifiez les numéros lus, puis ajoutez. La photo reste sur votre appareil.</p>
+<input type="file" id="tkf" accept="image/*" aria-label="Photo du ticket"><p id="tks" class="mut" role="status"></p>
+<textarea id="tk" placeholder="Une grille par ligne : 4 6 13 25 33 48 + 4 6" aria-label="Grilles lues"></textarea>
+<p><label>Jouée à partir du <input type="date" id="tkd" value="${today()}"></label></p>
+<button class="btn" data-a="tkadd">Ajouter ces grilles</button><p class="err" id="tke" role="alert"></p></div>`}
+function ticketLines(t){const g=x=>(x.match(/\d+/g)||[]).map(Number).filter(v=>v>=1&&v<=50);
+  return t.split(/\r?\n/).map(l=>{l=l.replace(/^\s*\d{1,2}\s*[.:)]/,"");const sp=l.split("+");let n,e;
+    if(sp.length>=2){n=g(sp[0]);e=g(sp.slice(1).join(" "))}else{const a=g(l);n=a.slice(0,-2);e=a.slice(-2)}
+    return n.length>=5&&e.length>=2?n.join(" ")+" + "+e.join(" "):null}).filter(Boolean)}
+function prep(file){return new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(file);
+  im.onload=()=>{const k=2000/Math.max(im.width,im.height),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+    const c=cv.getContext("2d");c.drawImage(im,0,0,cv.width,cv.height);const d=c.getImageData(0,0,cv.width,cv.height),p=d.data;
+    for(let i=0;i<p.length;i+=4){let v=(p[i]+p[i+1]+p[i+2])/3;v=Math.max(0,Math.min(255,(v-128)*1.5+128));p[i]=p[i+1]=p[i+2]=v}
+    c.putImageData(d,0,0);URL.revokeObjectURL(u);ok(cv)};im.onerror=ko;im.src=u})}
+async function runOcr(file){const st=$("#tks");
+  try{st.textContent="Chargement de la lecture de texte (quelques secondes la première fois)…";
+    if(!window.Tesseract)await new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";sc.onload=ok;sc.onerror=ko;document.head.appendChild(sc)});
+    const cv=await prep(file);st.textContent="Lecture du ticket…";
+    const w=await Tesseract.createWorker("eng");await w.setParameters({tessedit_char_whitelist:"0123456789 +-/.:",tessedit_pageseg_mode:"6"});
+    const r=await w.recognize(cv);await w.terminate();const L=ticketLines(r.data.text);
+    $("#tk").value=L.join("\n");
+    st.textContent=L.length?L.length+" grille(s) lue(s) : vérifiez chaque numéro avant d'ajouter.":"Aucune grille reconnue. Essayez une photo plus nette, bien droite et éclairée, ou saisissez les lignes à la main."}
+  catch(e){st.textContent="Lecture impossible (connexion ou navigateur). Vous pouvez saisir les grilles à la main dans la zone ci-dessous."}}
+document.addEventListener("change",e=>{if(e.target.id==="tkf"&&e.target.files[0])runOcr(e.target.files[0])});
 load();fixSince();render();
 fetch("tirages.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&mergeT(Array.isArray(j)?j:j.t||[])>0)render()}).catch(()=>{});
 </script></body></html>
