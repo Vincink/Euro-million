@@ -56,7 +56,7 @@ function save(){try{localStorage.setItem("euro",JSON.stringify(S))}catch(e){stor
 function clean(d){
   const ok=(a,max,min,mx)=>Array.isArray(a)&&a.length>=min&&a.length<=mx&&new Set(a).size===a.length&&a.every(x=>Number.isInteger(x)&&x>=1&&x<=max);
   const g=(d.g||[]).filter(x=>x&&ok(x.n,50,5,10)&&ok(x.e,12,2,5)).map(x=>({id:String(x.id||uid()),name:String(x.name||"Grille").slice(0,40),n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b),times:Math.max(1,+x.times||1),win:Math.max(0,+x.win||0)}));
-  const t=(d.t||[]).filter(x=>x&&ok(x.n,50,5,5)&&ok(x.e,12,2,2)&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x=>({id:String(x.id||uid()),d:x.d,n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b)}));
+  const t=(d.t||[]).filter(x=>x&&ok(x.n,50,5,5)&&ok(x.e,12,2,2)&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x=>({id:String(x.id||uid()),d:x.d,n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b),g:Array.isArray(x.g)?x.g.slice(0,13).map(v=>+v||0):undefined}));
   return{g,t}}
 // Répartition des rangs gagnants d'une grille (multiple ou simple) pour un tirage
 function dist(g,t){
@@ -92,7 +92,7 @@ function vC(){
   if(t){h+=`<div class="card"><h2>Grilles contre un tirage</h2><select id="ct" aria-label="Tirage">${ts.map(x=>`<option value="${x.id}"${x===t?" selected":""}>${x.d}</option>`).join("")}</select><div>${balls(t,t)}</div></div>`;
     h+=S.g.map(g=>{const r=dist(g,t),keys=Object.keys(r.out).map(Number).sort((a,b)=>a-b),tot=combos(g);
       return`<div class="card"><b>${esc(g.name)}</b><div>${balls(g,t)}</div><p>Trouvés : ${r.k} numéro(s), ${r.s} étoile(s). Meilleure combinaison : ${r.best}.</p>
-${keys.length?`<p class="ok">Gains : ${keys.map(k=>`${r.out[k]} × rang ${k}`).join(", ")}</p>`:`<p class="mut">Aucun rang gagnant sur ${tot} combinaison(s).</p>`}</div>`}).join("")}
+${keys.length?`<p class="ok">Gains : ${keys.map(k=>`${r.out[k]} × rang ${k}`).join(", ")}</p>${t.g?`<p><b>Total : ${eur(keys.reduce((a,k)=>a+r.out[k]*(t.g[k-1]||0),0))}</b> <span class="mut">(rapport officiel FDJ, hors Étoile+)</span></p>`:'<p class="mut">Montants indisponibles pour ce tirage.</p>'}`:`<p class="mut">Aucun rang gagnant sur ${tot} combinaison(s).</p>`}</div>`}).join("")}
   else h+='<p class="mut">Enregistrez un tirage pour comparer.</p>';
   // Comparaison entre grilles
   h+=`<div class="card"><h2>Entre mes grilles</h2>`;
@@ -130,7 +130,7 @@ function vO(){
 <div class="card"><h2>Export / import</h2><textarea id="jx" aria-label="Données JSON"></textarea><button class="btn s" data-a="exj">Exporter JSON</button><button class="btn s" data-a="exc">Exporter CSV (grilles)</button><button class="btn" data-a="imp">Importer le JSON collé</button><p class="mut" id="io">Copiez le texte pour sauvegarder, ou collez un export puis importez.</p></div>
 <div class="card"><h2>Remise à zéro</h2><button class="btn d" data-a="rst">${reset?"Confirmer : tout effacer":"Tout effacer"}</button>${reset?'<button class="btn s" data-a="rno">Annuler</button>':""}</div>`}
 // ---------- Import des tirages ----------
-function mergeT(arr){const d=clean({t:arr}).t;let n=0;d.forEach(x=>{if(!S.t.some(y=>y.d===x.d)){S.t.push(x);n++}});save();return n}
+function mergeT(arr){const d=clean({t:arr}).t;let n=0;d.forEach(x=>{const y=S.t.find(z=>z.d===x.d);if(!y){S.t.push(x);n++}else if(!y.g&&x.g){y.g=x.g;n++}});save();return n}
 function parseCsv(txt){const L=txt.trim().split(/\r?\n/),sep=L[0].includes(";")?";":",",H=L[0].split(sep).map(h=>h.trim().toLowerCase());
   const di=H.findIndex(h=>h.includes("date_de_tirage")||h==="date"),b=[1,2,3,4,5].map(i=>H.indexOf("boule_"+i)),e=[1,2].map(i=>H.indexOf("etoile_"+i));
   if(di<0||b.some(i=>i<0)||e.some(i=>i<0))return null;
