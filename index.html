@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes grilles Euromillions</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#17233d;--mut:#5b6784;--line:#d5dbe8;--num:#2a5bd7;--star:#e0a82e;--ok:#1f9d6b;--bad:#c93b3b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1626;--card:#18213a;--ink:#e8ecf7;--mut:#9aa6c4;--line:#2c3856;--num:#6c93ff;--star:#f0be4a;--ok:#3fd09a;--bad:#ff7b7b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1626;--card:#18213a;--ink:#e8ecf7;--mut:#9aa6c4;--line:#2c3856;--num:#6c93ff;--star:#f0be4a;--ok:#3fd09a;--bad:#ff7b7b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif}
+main{max-width:860px;margin:0 auto;padding:12px 14px 40px}
+h1{font-size:1.5rem;margin:8px 0}h2{font-size:1.15rem;margin:0 0 10px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px}
+button,input,select,textarea{font:inherit;color:inherit}
+nav button{padding:8px 14px;border:1px solid var(--line);background:var(--card);border-radius:20px;white-space:nowrap;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.btn{padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;margin:2px}
+.btn.s{background:none;color:var(--ink);border-color:var(--line)}.btn.d{background:none;color:var(--bad);border-color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--num);outline-offset:2px}
+input,select,textarea{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);max-width:100%}
+textarea{width:100%;min-height:110px;font:13px monospace}
+.pk{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:6px 0}
+.pk.st{grid-template-columns:repeat(6,1fr);max-width:320px}
+.pk button{padding:7px 0;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+.pk button[aria-pressed=true]{background:var(--num);color:#fff;border-color:var(--num)}
+.pk.st button[aria-pressed=true]{background:var(--star);color:#222;border-color:var(--star)}
+.b{display:inline-block;min-width:30px;text-align:center;padding:2px 6px;margin:2px;border-radius:15px;border:1px solid var(--num);color:var(--num)}
+.b.e{border-color:var(--star);color:var(--star)}.b.h{background:var(--num);color:#fff}.b.e.h{background:var(--star);color:#222}
+.err{color:var(--bad)}.ok{color:var(--ok)}.mut{color:var(--mut);font-size:.9rem}
+.bar{display:flex;align-items:center;gap:6px;font-size:.8rem}.bar i{display:block;height:9px;background:var(--num);border-radius:3px}.bar.e i{background:var(--star)}
+.bar span{width:22px;text-align:right}
+table{border-collapse:collapse;font-size:.85rem;display:block;overflow-x:auto}td,th{border:1px solid var(--line);padding:4px 7px;text-align:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bars{columns:2 200px}
+footer{font-size:.8rem;color:var(--mut);margin-top:20px}
+@media print{nav,.btn,.pk,form,textarea{display:none!important}body{background:#fff;color:#000}}
+</style></head><body><main>
+<div class="row"><h1>Mes grilles Euromillions</h1><button class="btn s" id="th" aria-label="Changer de thème">Clair / sombre</button></div>
+<nav role="tablist" id="nav"></nav><div id="v"></div>
+<footer>Cette application ne prédit rien : chaque tirage est aléatoire et indépendant des précédents. Le jeu comporte des risques : endettement, isolement, dépendance. Appelez le 09 74 75 13 13 (non surtaxé, Joueurs Info Service). Pour imprimer ou enregistrer en PDF, utilisez l'impression du navigateur.</footer>
+</main>
+<script>
+"use strict";
+// ---------- Données ----------
+const RANKS={"5+2":1,"5+1":2,"5+0":3,"4+2":4,"4+1":5,"3+2":6,"4+0":7,"2+2":8,"3+1":9,"3+0":10,"1+2":11,"2+1":12,"2+0":13};
+let S={g:[],t:[]},tab="g",ed=null,cd=null,selN=[],selE=[],msg="",reset=false,stor=true;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const C=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return Math.round(r)};
+const combos=g=>C(g.n.length,5)*C(g.e.length,2);
+const eur=x=>x.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function load(){try{const d=JSON.parse(localStorage.getItem("euro")||"null");if(d)S=clean(d)}catch(e){stor=false}}
+function save(){try{localStorage.setItem("euro",JSON.stringify(S))}catch(e){stor=false}}
+// Valide et nettoie des données importées (données corrompues possibles)
+function clean(d){
+  const ok=(a,max,min,mx)=>Array.isArray(a)&&a.length>=min&&a.length<=mx&&new Set(a).size===a.length&&a.every(x=>Number.isInteger(x)&&x>=1&&x<=max);
+  const g=(d.g||[]).filter(x=>x&&ok(x.n,50,5,10)&&ok(x.e,12,2,5)).map(x=>({id:String(x.id||uid()),name:String(x.name||"Grille").slice(0,40),n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b),times:Math.max(1,+x.times||1),win:Math.max(0,+x.win||0)}));
+  const t=(d.t||[]).filter(x=>x&&ok(x.n,50,5,5)&&ok(x.e,12,2,2)&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x=>({id:String(x.id||uid()),d:x.d,n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b)}));
+  return{g,t}}
+// Répartition des rangs gagnants d'une grille (multiple ou simple) pour un tirage
+function dist(g,t){
+  const k=g.n.filter(x=>t.n.includes(x)).length,s=g.e.filter(x=>t.e.includes(x)).length,n=g.n.length,e=g.e.length,out={};
+  for(let a=0;a<=5;a++)for(let b=0;b<=2;b++){const c=C(k,a)*C(n-k,5-a)*C(s,b)*C(e-s,2-b);const r=RANKS[a+"+"+b];if(c>0&&r)out[r]=(out[r]||0)+c}
+  return{k,s,out,best:Math.min(5,k)+" + "+Math.min(2,s)}}
+const balls=(g,t)=>g.n.map(x=>`<span class="b${t&&t.n.includes(x)?" h":""}">${x}</span>`).join("")+g.e.map(x=>`<span class="b e${t&&t.e.includes(x)?" h":""}">${x}</span>`).join("");
+// ---------- Interface ----------
+const TABS={g:"Grilles",t:"Tirages",c:"Comparer",s:"Stats",b:"Bilan",o:"Outils"};
+function nav(){$("#nav").innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" aria-selected="${k===tab}" data-t="${k}">${v}</button>`).join("")}
+function render(){nav();$("#v").innerHTML=({g:vG,t:vT,c:vC,s:vS,b:vB,o:vO})[tab]();
+  if(!stor)$("#v").insertAdjacentHTML("afterbegin",'<p class="err">Stockage local indisponible : vos données ne seront pas conservées. Utilisez l\'export dans Outils.</p>')}
+function picker(){return `<div class="pk" id="pn">${Array.from({length:50},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="${selN.includes(i+1)}">${i+1}</button>`).join("")}</div>
+<div class="pk st" id="pe">${Array.from({length:12},(_,i)=>`<button type="button" data-e="${i+1}" aria-pressed="${selE.includes(i+1)}">${i+1}</button>`).join("")}</div>`}
+function info(){const n=selN.length,e=selE.length;if(n<5||e<2)return`${n} numéro(s), ${e} étoile(s) : il faut au moins 5 numéros et 2 étoiles.`;
+  const c=C(n,5)*C(e,2);return`${n} numéros + ${e} étoiles = ${c} combinaison(s) simple(s), ${eur(c*2.5)} par tirage.`}
+function vG(){
+  const list=S.g.length?S.g.map(g=>`<div class="card"><b>${esc(g.name)}</b> <span class="mut">${g.n.length} n. + ${g.e.length} é. · ${combos(g)} comb. · ${eur(combos(g)*2.5)}</span><div>${balls(g)}</div>
+<button class="btn s" data-a="edit" data-id="${g.id}">Modifier</button><button class="btn s" data-a="dup" data-id="${g.id}">Dupliquer</button><button class="btn d" data-a="del" data-id="${g.id}">Supprimer</button></div>`).join(""):'<p class="mut">Aucune grille pour l\'instant. Choisissez vos numéros ci-dessus pour commencer.</p>';
+  return`<div class="card"><h2>${ed?"Modifier la grille":"Nouvelle grille"}</h2><form id="fg"><label>Nom <input id="gn" maxlength="40" value="${esc(ed?S.g.find(g=>g.id===ed).name:"")}" placeholder="Ma grille"></label>
+<p class="mut">Numéros (5 à 10, de 1 à 50) puis étoiles (2 à 5, de 1 à 12)</p>${picker()}<p id="inf" class="mut">${info()}</p><p class="err" role="alert">${esc(msg)}</p>
+<button class="btn" type="submit">${ed?"Enregistrer":"Ajouter la grille"}</button>${ed?'<button class="btn s" type="button" data-a="cancel">Annuler</button>':""}</form></div>${list}`}
+function vT(){
+  const ni=Array.from({length:5},(_,i)=>`<input class="tn" type="number" min="1" max="50" aria-label="Numéro ${i+1}" style="width:60px">`).join(" "),ei=[1,2].map(i=>`<input class="te" type="number" min="1" max="12" aria-label="Étoile ${i}" style="width:60px">`).join(" ");
+  const l=[...S.t].sort((a,b)=>b.d.localeCompare(a.d)).map(t=>`<div class="card"><b>${new Date(t.d+"T12:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</b><div>${balls(t)}</div><button class="btn d" data-a="delt" data-id="${t.id}">Supprimer</button></div>`).join("");
+  return`<div class="card"><h2>Saisir un tirage</h2><form id="ft"><label>Date <input type="date" id="td" required></label><p>${ni}</p><p>Étoiles : ${ei}</p><p class="err" role="alert">${esc(msg)}</p><button class="btn" type="submit">Enregistrer le tirage</button></form><p class="mut">Tirages le mardi et le vendredi.</p></div>
+<div class="card"><h2>Importer</h2><p><input id="tp" placeholder="2 10 16 36 50 + 9 10" aria-label="Tirage collé" style="width:100%"></p><button class="btn s" data-a="fill">Remplir le formulaire</button><button class="btn s" data-a="fetchj">Mettre à jour depuis tirages.json</button><p><textarea id="tc" placeholder="Ou collez ici un CSV de l'historique FDJ" aria-label="CSV FDJ"></textarea></p><button class="btn s" data-a="csv">Importer le CSV</button><p class="mut" id="im" role="status"></p></div>${l||'<p class="mut">Aucun tirage enregistré.</p>'}`}
+function vC(){
+  if(!S.g.length)return'<p class="mut">Ajoutez d\'abord des grilles.</p>';
+  const ts=[...S.t].sort((a,b)=>b.d.localeCompare(a.d)),t=ts.find(x=>x.id===cd)||ts[0];
+  let h="";
+  if(t){h+=`<div class="card"><h2>Grilles contre un tirage</h2><select id="ct" aria-label="Tirage">${ts.map(x=>`<option value="${x.id}"${x===t?" selected":""}>${x.d}</option>`).join("")}</select><div>${balls(t,t)}</div></div>`;
+    h+=S.g.map(g=>{const r=dist(g,t),keys=Object.keys(r.out).map(Number).sort((a,b)=>a-b),tot=combos(g);
+      return`<div class="card"><b>${esc(g.name)}</b><div>${balls(g,t)}</div><p>Trouvés : ${r.k} numéro(s), ${r.s} étoile(s). Meilleure combinaison : ${r.best}.</p>
+${keys.length?`<p class="ok">Gains : ${keys.map(k=>`${r.out[k]} × rang ${k}`).join(", ")}</p>`:`<p class="mut">Aucun rang gagnant sur ${tot} combinaison(s).</p>`}</div>`}).join("")}
+  else h+='<p class="mut">Enregistrez un tirage pour comparer.</p>';
+  // Comparaison entre grilles
+  h+=`<div class="card"><h2>Entre mes grilles</h2>`;
+  if(S.g.length<2)h+='<p class="mut">Ajoutez au moins 2 grilles.</p>';else{
+    const all=S.g.map(g=>g.n),com=all.reduce((a,b)=>a.filter(x=>b.includes(x)));
+    h+=`<p>Numéros communs à toutes : ${com.length?com.join(", "):"aucun"}.</p><table><tr><th></th>${S.g.map((g,i)=>`<th>${i+1}</th>`).join("")}</tr>`;
+    S.g.forEach((a,i)=>{h+=`<tr><th>${i+1}</th>`+S.g.map((b,j)=>`<td>${i===j?"–":a.n.filter(x=>b.n.includes(x)).length}</td>`).join("")+"</tr>"});
+    h+=`</table><p class="mut">Nombre de numéros en commun (1 = ${esc(S.g[0].name)}…).</p>`;
+    const al=[];S.g.forEach((a,i)=>S.g.forEach((b,j)=>{if(j>i){const c=a.n.filter(x=>b.n.includes(x)).length,u=new Set([...a.n,...b.n]).size,ce=a.e.filter(x=>b.e.includes(x)).length;
+      if(c===a.n.length&&c===b.n.length&&ce===a.e.length&&ce===b.e.length)al.push(`${esc(a.name)} et ${esc(b.name)} sont identiques.`);else if(c/u>=.7)al.push(`${esc(a.name)} et ${esc(b.name)} sont très similaires (${c} numéros communs).`)}}));
+    h+=al.map(x=>`<p class="err">⚠ ${x}</p>`).join("");
+    const cnt={};all.flat().forEach(x=>cnt[x]=(cnt[x]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,5);
+    h+=`<p>Les plus joués : ${top.map(([n,c])=>`${n} (${c} grilles)`).join(", ")}.</p>`;
+    S.g.forEach(g=>{const u=g.n.filter(x=>cnt[x]===1);h+=`<p class="mut">Uniques à ${esc(g.name)} : ${u.length?u.join(", "):"aucun"}</p>`})}
+  return h+"</div>"}
+function bars(arr,max,cls){const m=Math.max(1,...Object.values(arr));return`<div class="bars">`+Array.from({length:max},(_,i)=>`<div class="bar ${cls}"><span>${i+1}</span><i style="width:${(arr[i+1]||0)/m*100}%"></i>${arr[i+1]||0}</div>`).join("")+"</div>"}
+function vS(){
+  if(!S.g.length&&!S.t.length)return'<p class="mut">Rien à analyser pour l\'instant.</p>';
+  const fn={},fe={};S.g.forEach(g=>{g.n.forEach(x=>fn[x]=(fn[x]||0)+1);g.e.forEach(x=>fe[x]=(fe[x]||0)+1)});
+  const tn={},te={};S.t.forEach(t=>{t.n.forEach(x=>tn[x]=(tn[x]||0)+1);t.e.forEach(x=>te[x]=(te[x]||0)+1)});
+  const st=a=>{const n=a.flat();if(!n.length)return"–";const odd=n.filter(x=>x%2).length,lo=n.filter(x=>x<=25).length;return`${odd} impairs / ${n.length-odd} pairs · ${lo} bas (1-25) / ${n.length-lo} hauts · somme moyenne par grille ${Math.round(a.reduce((s,r)=>s+r.reduce((x,y)=>x+y,0),0)/a.length)}`};
+  const rk=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+  let h=`<div class="card"><h2>Mes numéros</h2>${bars(fn,50,"")}<h2>Mes étoiles</h2>${bars(fe,12,"e")}<p class="mut">Grilles (5 numéros ou plus) : ${st(S.g.map(g=>g.n))}</p></div>`;
+  if(S.t.length){const h5=rk(tn).slice(0,5),c5=Array.from({length:50},(_,i)=>i+1).map(n=>[n,tn[n]||0]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]).slice(0,5);
+    h+=`<div class="card"><h2>Tirages saisis (${S.t.length})</h2><p>Numéros chauds : ${h5.map(([n,c])=>`${n} (${c})`).join(", ")}</p><p>Numéros froids : ${c5.map(([n,c])=>`${n} (${c})`).join(", ")}</p><p>Étoiles chaudes : ${rk(te).slice(0,3).map(([n,c])=>`${n} (${c})`).join(", ")}</p><p class="mut">${st(S.t.map(t=>t.n))}. Chaud ou froid n'a aucune valeur prédictive.</p></div>`}
+  return h}
+function vB(){
+  const mise=S.g.reduce((s,g)=>s+combos(g)*2.5*g.times,0),gain=S.g.reduce((s,g)=>s+g.win,0),sol=gain-mise;
+  const rows=S.g.map(g=>`<tr><td>${esc(g.name)}</td><td>${eur(combos(g)*2.5)}</td><td><input type="number" min="1" value="${g.times}" data-f="times" data-id="${g.id}" style="width:60px" aria-label="Fois jouée"></td><td><input type="number" min="0" step="0.01" value="${g.win}" data-f="win" data-id="${g.id}" style="width:80px" aria-label="Gain en euros"></td></tr>`).join("");
+  return`<div class="card"><h2>Bilan</h2>${S.g.length?`<table><tr><th>Grille</th><th>Coût / tirage</th><th>Fois jouée</th><th>Gain (€)</th></tr>${rows}</table>`:'<p class="mut">Aucune grille.</p>'}
+<p>Total misé : <b>${eur(mise)}</b> · Total gagné : <b>${eur(gain)}</b></p><p>Solde : <b class="${sol<0?"err":"ok"}">${eur(sol)}</b></p></div>`}
+function vO(){
+  return`<div class="card"><h2>Générateur aléatoire</h2><div class="row"><label>Numéros <select id="gnn">${[5,6,7,8,9,10].map(x=>`<option>${x}</option>`).join("")}</select></label><label>Étoiles <select id="gne">${[2,3,4,5].map(x=>`<option>${x}</option>`).join("")}</select></label></div>
+<p><label>Exclure (numéros séparés par des espaces) <input id="gx"></label></p><p><label>Forcer (numéros) <input id="gf"></label></p><button class="btn" data-a="gen">Générer</button><div id="gr"></div></div>
+<div class="card"><h2>Export / import</h2><textarea id="jx" aria-label="Données JSON"></textarea><button class="btn s" data-a="exj">Exporter JSON</button><button class="btn s" data-a="exc">Exporter CSV (grilles)</button><button class="btn" data-a="imp">Importer le JSON collé</button><p class="mut" id="io">Copiez le texte pour sauvegarder, ou collez un export puis importez.</p></div>
+<div class="card"><h2>Remise à zéro</h2><button class="btn d" data-a="rst">${reset?"Confirmer : tout effacer":"Tout effacer"}</button>${reset?'<button class="btn s" data-a="rno">Annuler</button>':""}</div>`}
+// ---------- Import des tirages ----------
+function mergeT(arr){const d=clean({t:arr}).t;let n=0;d.forEach(x=>{if(!S.t.some(y=>y.d===x.d)){S.t.push(x);n++}});save();return n}
+function parseCsv(txt){const L=txt.trim().split(/\r?\n/),sep=L[0].includes(";")?";":",",H=L[0].split(sep).map(h=>h.trim().toLowerCase());
+  const di=H.findIndex(h=>h.includes("date_de_tirage")||h==="date"),b=[1,2,3,4,5].map(i=>H.indexOf("boule_"+i)),e=[1,2].map(i=>H.indexOf("etoile_"+i));
+  if(di<0||b.some(i=>i<0)||e.some(i=>i<0))return null;
+  return L.slice(1).map(l=>{const c=l.split(sep);let d=(c[di]||"").trim();const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if(m)d=m[3]+"-"+m[2]+"-"+m[1];else if(/^\d{8}$/.test(d))d=d.slice(0,4)+"-"+d.slice(4,6)+"-"+d.slice(6);
+    return{id:uid(),d,n:b.map(i=>+c[i]),e:e.map(i=>+c[i])}})}
+const say=t=>{const o=$("#im");if(o)o.textContent=t};
+// ---------- Actions ----------
+const nums=s=>(s.match(/\d+/g)||[]).map(Number);
+const sorted=a=>[...a].sort((x,y)=>x-y);
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="th"){const r=document.documentElement,d=r.dataset.theme==="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme:dark)").matches);r.dataset.theme=d?"light":"dark";return}
+  if(b.dataset.t){tab=b.dataset.t;msg="";if(tab!=="g"){ed=null;selN=[];selE=[]}reset=false;return render()}
+  if(b.dataset.n||b.dataset.e){const a=b.dataset.n?selN:selE,v=+(b.dataset.n||b.dataset.e),i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);b.setAttribute("aria-pressed",i<0);$("#inf").textContent=info();return}
+  const a=b.dataset.a,id=b.dataset.id,g=S.g.find(x=>x.id===id);if(!a)return;
+  if(a==="edit"){ed=id;selN=[...g.n];selE=[...g.e];msg="";render();scrollTo(0,0)}
+  else if(a==="cancel"){ed=null;selN=[];selE=[];render()}
+  else if(a==="dup"){S.g.push({...g,id:uid(),name:g.name+" (copie)"});save();render()}
+  else if(a==="del"){S.g=S.g.filter(x=>x.id!==id);save();render()}
+  else if(a==="delt"){S.t=S.t.filter(x=>x.id!==id);save();render()}
+  else if(a==="gen"){
+    const nn=+$("#gnn").value,ne=+$("#gne").value,ex=nums($("#gx").value),fo=nums($("#gf").value).filter(x=>x>=1&&x<=50);
+    const pool=Array.from({length:50},(_,i)=>i+1).filter(x=>!ex.includes(x)&&!fo.includes(x));
+    if(fo.length>nn||pool.length<nn-fo.length){$("#gr").innerHTML='<p class="err">Impossible : trop de numéros forcés ou exclus.</p>';return}
+    const pick=(p,k)=>{p=[...p];const r=[];while(r.length<k)r.push(p.splice(Math.floor(Math.random()*p.length),1)[0]);return r};
+    selN=sorted([...new Set(fo)].concat(pick(pool,nn-new Set(fo).size)));selE=sorted(pick(Array.from({length:12},(_,i)=>i+1),ne));
+    $("#gr").innerHTML=`<div>${balls({n:selN,e:selE})}</div><button class="btn s" data-a="use">Utiliser dans une nouvelle grille</button>`}
+  else if(a==="use"){ed=null;tab="g";msg="";render()}
+  else if(a==="exj")$("#jx").value=JSON.stringify(S,null,1);
+  else if(a==="exc")$("#jx").value="nom;numeros;etoiles;combinaisons;mise\n"+S.g.map(g=>[g.name.replace(/;/g,","),g.n.join(" "),g.e.join(" "),combos(g),combos(g)*2.5].join(";")).join("\n");
+  else if(a==="imp"){try{const d=clean(JSON.parse($("#jx").value));if(!d.g.length&&!d.t.length)throw 0;S=d;save();$("#io").textContent=`Import réussi : ${d.g.length} grille(s), ${d.t.length} tirage(s).`}catch(x){$("#io").innerHTML='<span class="err">Données invalides, rien n\'a été modifié.</span>'}}
+  else if(a==="rst"){if(!reset){reset=true;render()}else{S={g:[],t:[]};save();reset=false;render()}}
+  else if(a==="fill"){const v=nums($("#tp").value);if(v.length!==7)return say("Format attendu : 5 numéros puis 2 étoiles.");
+    document.querySelectorAll(".tn").forEach((i,k)=>i.value=v[k]);document.querySelectorAll(".te").forEach((i,k)=>i.value=v[5+k]);say("Formulaire rempli : choisissez la date puis enregistrez.")}
+  else if(a==="fetchj"){fetch("tirages.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const n=mergeT(Array.isArray(j)?j:j.t||[]);render();say(n+" nouveau(x) tirage(s) ajouté(s).")}).catch(()=>say("tirages.json introuvable : disponible seulement une fois l'app hébergée avec ce fichier."))}
+  else if(a==="csv"){const r=parseCsv($("#tc").value||"");if(!r)return say("Colonnes non reconnues (date_de_tirage, boule_1 à boule_5, etoile_1, etoile_2).");const n=mergeT(r);render();say(n+" nouveau(x) tirage(s) ajouté(s) sur "+r.length+" lignes.")}
+  else if(a==="rno"){reset=false;render()}
+});
+document.addEventListener("submit",e=>{e.preventDefault();msg="";
+  if(e.target.id==="fg"){
+    if(selN.length<5||selN.length>10)msg="Choisissez entre 5 et 10 numéros.";else if(selE.length<2||selE.length>5)msg="Choisissez entre 2 et 5 étoiles.";
+    if(msg)return render();
+    const o={name:$("#gn").value.trim()||"Grille "+(S.g.length+1),n:sorted(selN),e:sorted(selE)};
+    if(ed)Object.assign(S.g.find(g=>g.id===ed),o);else S.g.push({id:uid(),times:1,win:0,...o});
+    ed=null;selN=[];selE=[];save();render()}
+  else{
+    const n=[...document.querySelectorAll(".tn")].map(i=>+i.value),s=[...document.querySelectorAll(".te")].map(i=>+i.value),d=$("#td").value;
+    const bad=(a,m)=>a.some(x=>!Number.isInteger(x)||x<1||x>m)||new Set(a).size!==a.length;
+    if(bad(n,50))msg="Les 5 numéros doivent être différents, entre 1 et 50.";else if(bad(s,12))msg="Les 2 étoiles doivent être différentes, entre 1 et 12.";else if(!d)msg="Indiquez la date.";
+    else if(S.t.some(t=>t.d===d))msg="Un tirage existe déjà à cette date.";
+    if(msg)return render();
+    S.t.push({id:uid(),d,n:sorted(n),e:sorted(s)});save();render()}
+});
+document.addEventListener("change",e=>{const t=e.target;
+  if(t.id==="ct"){cd=t.value;render()}
+  if(t.dataset.f){const g=S.g.find(x=>x.id===t.dataset.id);g[t.dataset.f]=Math.max(t.dataset.f==="times"?1:0,+t.value||0);save();const k=tab;render()}});
+load();render();
+</script></body></html>
