@@ -208,10 +208,12 @@ function tkCard(){return`<div class="card"><h2>Ajouter depuis un ticket</h2><p c
 <textarea id="tk" placeholder="Une grille par ligne : 4 6 13 25 33 48 + 4 6" aria-label="Grilles lues"></textarea>
 <p><label>Jouée à partir du <input type="date" id="tkd" value="${today()}"></label></p>
 <button class="btn" data-a="tkadd">Ajouter ces grilles</button><p class="err" id="tke" role="alert"></p></div>`}
-function ticketLines(t){const g=x=>(x.match(/\d+/g)||[]).map(Number).filter(v=>v>=1&&v<=50);
-  return t.split(/\r?\n/).map(l=>{l=l.replace(/^\s*\d{1,2}\s*[.:)]/,"");const sp=l.split("+");let n,e;
-    if(sp.length>=2){n=g(sp[0]);e=g(sp.slice(1).join(" "))}else{const a=g(l);n=a.slice(0,-2);e=a.slice(-2)}
-    return n.length>=5&&e.length>=2?n.join(" ")+" + "+e.join(" "):null}).filter(Boolean)}
+function ticketLines(t){const g=x=>(x.match(/\d+/g)||[]).map(Number).filter(v=>v>=1&&v<=50),out=[];let pend=null;
+  t.split(/\r?\n/).forEach(l=>{const lab=/^\s*\d{1,2}\s*[.:)]/.test(l);l=l.replace(/^\s*\d{1,2}\s*[.:)]/,"");const sp=l.split("+"),a=g(l);
+    if(sp.length>=2&&g(sp[0]).length>=5&&g(sp.slice(1).join(" ")).length>=2){out.push(g(sp[0]).join(" ")+" + "+g(sp.slice(1).join(" ")).join(" "));pend=null}
+    else if(pend&&!lab&&a.length>=2&&a.length<=5&&a.every(v=>v<=12)){out.push(pend.join(" ")+" + "+a.join(" "));pend=null}
+    else if(a.length>=5&&a.length<=10)pend=a});
+  return out}
 function prep(file){return new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(file);
   im.onload=()=>{const k=2000/Math.max(im.width,im.height),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
     const c=cv.getContext("2d");c.drawImage(im,0,0,cv.width,cv.height);const d=c.getImageData(0,0,cv.width,cv.height),p=d.data;
@@ -223,8 +225,8 @@ async function runOcr(file){const st=$("#tks");
     const cv=await prep(file);st.textContent="Lecture du ticket…";
     const w=await Tesseract.createWorker("eng");await w.setParameters({tessedit_char_whitelist:"0123456789 +-/.:",tessedit_pageseg_mode:"6"});
     const r=await w.recognize(cv);await w.terminate();const L=ticketLines(r.data.text);
-    $("#tk").value=L.join("\n");
-    st.textContent=L.length?L.length+" grille(s) lue(s) : vérifiez chaque numéro avant d'ajouter.":"Aucune grille reconnue. Essayez une photo plus nette, bien droite et éclairée, ou saisissez les lignes à la main."}
+    $("#tk").value=L.length?L.join("\n"):(r.data.text||"").trim();
+    st.textContent=L.length?L.length+" grille(s) lue(s) : vérifiez chaque numéro avant d'ajouter.":"Aucune grille reconnue. Voici le texte lu par l'app : corrigez-le en lignes du type 4 6 13 25 33 48 + 4 6, ou envoyez-moi la photo et cette capture."}
   catch(e){st.textContent="Lecture impossible (connexion ou navigateur). Vous pouvez saisir les grilles à la main dans la zone ci-dessous."}}
 document.addEventListener("change",e=>{if(e.target.id==="tkf"&&e.target.files[0])runOcr(e.target.files[0])});
 load();fixSince();render();
