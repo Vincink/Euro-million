@@ -92,7 +92,7 @@ function vC(){
   if(t){h+=`<div class="card"><h2>Grilles contre un tirage</h2><select id="ct" aria-label="Tirage">${ts.map(x=>`<option value="${x.id}"${x===t?" selected":""}>${x.d}</option>`).join("")}</select><div>${balls(t,t)}</div></div>`;
     h+=S.g.map(g=>{const r=dist(g,t),keys=Object.keys(r.out).map(Number).sort((a,b)=>a-b),tot=combos(g);
       return`<div class="card"><b>${esc(g.name)}</b><div>${balls(g,t)}</div><p>Trouvés : ${r.k} numéro(s), ${r.s} étoile(s). Meilleure combinaison : ${r.best}.</p>
-${keys.length?`<p class="ok">Gains : ${keys.map(k=>`${r.out[k]} × rang ${k}`).join(", ")}</p>${t.g?`<p><b>Total : ${eur(keys.reduce((a,k)=>a+r.out[k]*(t.g[k-1]||0),0))}</b> <span class="mut">(rapport officiel FDJ, hors Étoile+)</span></p>`:'<p class="mut">Montants indisponibles pour ce tirage.</p>'}`:`<p class="mut">Aucun rang gagnant sur ${tot} combinaison(s).</p>`}</div>`}).join("")}
+${keys.length?`<p class="ok">Gains : ${keys.map(k=>`${r.out[k]} × rang ${k}`).join(", ")}</p>${t.g&&keys.every(k=>t.g[k-1]>0)?`<p><b>Total : ${eur(keys.reduce((a,k)=>a+r.out[k]*(t.g[k-1]||0),0))}</b> <span class="mut">(rapport officiel FDJ, hors Étoile+)</span></p>`:'<p class="mut">Montants indisponibles pour ce tirage.</p>'}`:`<p class="mut">Aucun rang gagnant sur ${tot} combinaison(s).</p>`}</div>`}).join("")}
   else h+='<p class="mut">Enregistrez un tirage pour comparer.</p>';
   // Comparaison entre grilles
   h+=`<div class="card"><h2>Entre mes grilles</h2>`;
