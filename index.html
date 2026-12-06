@@ -26,6 +26,7 @@ textarea{width:100%;min-height:110px;font:13px monospace}
 .pk.st button[aria-pressed=true]{background:var(--star);color:#222;border-color:var(--star)}
 .b{display:inline-block;min-width:30px;text-align:center;padding:2px 6px;margin:2px;border-radius:15px;border:1px solid var(--num);color:var(--num)}
 .b.e{border-color:var(--star);color:var(--star)}.b.h{background:var(--num);color:#fff}.b.e.h{background:var(--star);color:#222}
+.card.win{border:2px solid var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
 .err{color:var(--bad)}.ok{color:var(--ok)}.mut{color:var(--mut);font-size:.9rem}
 .bar{display:flex;align-items:center;gap:6px;font-size:.8rem}.bar i{display:block;height:9px;background:var(--num);border-radius:3px}.bar.e i{background:var(--star)}
 .bar span{width:22px;text-align:right}
@@ -37,7 +38,6 @@ footer{font-size:.8rem;color:var(--mut);margin-top:20px}
 </style></head><body><main>
 <div class="row"><h1>Mes grilles Euromillions</h1><button class="btn s" id="th" aria-label="Changer de thème">Clair / sombre</button></div>
 <nav role="tablist" id="nav"></nav><div id="v"></div>
-<footer>Cette application ne prédit rien : chaque tirage est aléatoire et indépendant des précédents. Le jeu comporte des risques : endettement, isolement, dépendance. Appelez le 09 74 75 13 13 (non surtaxé, Joueurs Info Service). Pour imprimer ou enregistrer en PDF, utilisez l'impression du navigateur.</footer>
 </main>
 <script>
 "use strict";
@@ -55,7 +55,7 @@ function save(){try{localStorage.setItem("euro",JSON.stringify(S))}catch(e){stor
 // Valide et nettoie des données importées (données corrompues possibles)
 function clean(d){
   const ok=(a,max,min,mx)=>Array.isArray(a)&&a.length>=min&&a.length<=mx&&new Set(a).size===a.length&&a.every(x=>Number.isInteger(x)&&x>=1&&x<=max);
-  const g=(d.g||[]).filter(x=>x&&ok(x.n,50,5,10)&&ok(x.e,12,2,5)).map(x=>({id:String(x.id||uid()),name:String(x.name||"Grille").slice(0,40),n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b),times:Math.max(1,+x.times||1),win:Math.max(0,+x.win||0)}));
+  const g=(d.g||[]).filter(x=>x&&ok(x.n,50,5,10)&&ok(x.e,12,2,5)).map(x=>({id:String(x.id||uid()),name:String(x.name||"Grille").slice(0,40),n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b),times:Math.max(1,+x.times||1),win:Math.max(0,+x.win||0),since:/^\d{4}-\d{2}-\d{2}$/.test(x.since)?x.since:undefined}));
   const t=(d.t||[]).filter(x=>x&&ok(x.n,50,5,5)&&ok(x.e,12,2,2)&&/^\d{4}-\d{2}-\d{2}$/.test(x.d)).map(x=>({id:String(x.id||uid()),d:x.d,n:[...x.n].sort((a,b)=>a-b),e:[...x.e].sort((a,b)=>a-b),g:Array.isArray(x.g)?x.g.slice(0,13).map(v=>+v||0):undefined}));
   return{g,t}}
 // Répartition des rangs gagnants d'une grille (multiple ou simple) pour un tirage
@@ -64,9 +64,16 @@ function dist(g,t){
   for(let a=0;a<=5;a++)for(let b=0;b<=2;b++){const c=C(k,a)*C(n-k,5-a)*C(s,b)*C(e-s,2-b);const r=RANKS[a+"+"+b];if(c>0&&r)out[r]=(out[r]||0)+c}
   return{k,s,out,best:Math.min(5,k)+" + "+Math.min(2,s)}}
 const balls=(g,t)=>g.n.map(x=>`<span class="b${t&&t.n.includes(x)?" h":""}">${x}</span>`).join("")+g.e.map(x=>`<span class="b e${t&&t.e.includes(x)?" h":""}">${x}</span>`).join("");
+// ---------- Bilan automatique (tirages du vendredi) ----------
+const isFri=d=>new Date(d+"T12:00").getDay()===5;
+const today=()=>new Date().toLocaleDateString("sv-SE");
+function fixSince(){const f=[...S.t].filter(t=>isFri(t.d)).sort((a,b)=>b.d.localeCompare(a.d))[0];if(!f)return;let c=0;S.g.forEach(g=>{if(!g.since){g.since=f.d;c++}});if(c)save()}
+function tot(g,t){const r=dist(g,t),ks=Object.keys(r.out).map(Number);if(!ks.length)return{ok:true,sum:0};if(!t.g||ks.some(k=>!(t.g[k-1]>0)))return{ok:false,sum:0};return{ok:true,sum:ks.reduce((a,k)=>a+r.out[k]*t.g[k-1],0)}}
+function play(g){const ds=S.t.filter(t=>isFri(t.d)&&g.since&&t.d>=g.since);let w=0,p=0;ds.forEach(t=>{const x=tot(g,t);x.ok?w+=x.sum:p++});return{n:ds.length,w,p}}
+const hasWin=(g,t)=>Object.keys(dist(g,t).out).length>0;
 // ---------- Interface ----------
 const TABS={g:"Grilles",t:"Tirages",c:"Comparer",s:"Stats",b:"Bilan",o:"Outils"};
-function nav(){$("#nav").innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" aria-selected="${k===tab}" data-t="${k}">${v}</button>`).join("")}
+function nav(){const L=[...S.t].sort((a,b)=>b.d.localeCompare(a.d))[0],w=L&&S.g.some(g=>hasWin(g,L));$("#nav").innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" aria-selected="${k===tab}" data-t="${k}">${v}${k==="c"&&w?" 🏆":""}</button>`).join("")}
 function render(){nav();$("#v").innerHTML=({g:vG,t:vT,c:vC,s:vS,b:vB,o:vO})[tab]();
   if(!stor)$("#v").insertAdjacentHTML("afterbegin",'<p class="err">Stockage local indisponible : vos données ne seront pas conservées. Utilisez l\'export dans Outils.</p>')}
 function picker(){return `<div class="pk" id="pn">${Array.from({length:50},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="${selN.includes(i+1)}">${i+1}</button>`).join("")}</div>
@@ -90,24 +97,12 @@ function vC(){
   const ts=[...S.t].sort((a,b)=>b.d.localeCompare(a.d)),t=ts.find(x=>x.id===cd)||ts[0];
   let h="";
   if(t){h+=`<div class="card"><h2>Grilles contre un tirage</h2><select id="ct" aria-label="Tirage">${ts.map(x=>`<option value="${x.id}"${x===t?" selected":""}>${x.d}</option>`).join("")}</select><div>${balls(t,t)}</div></div>`;
-    h+=S.g.map(g=>{const r=dist(g,t),keys=Object.keys(r.out).map(Number).sort((a,b)=>a-b),tot=combos(g);
-      return`<div class="card"><b>${esc(g.name)}</b><div>${balls(g,t)}</div><p>Trouvés : ${r.k} numéro(s), ${r.s} étoile(s). Meilleure combinaison : ${r.best}.</p>
+    h+=S.g.some(g=>hasWin(g,t))?'<div class="card win"><b>🎉 Une ou plusieurs de vos grilles sont gagnantes sur ce tirage !</b></div>':"";
+    h+=[...S.g].sort((a,b)=>hasWin(b,t)-hasWin(a,t)).map(g=>{const r=dist(g,t),keys=Object.keys(r.out).map(Number).sort((a,b)=>a-b),tot=combos(g);
+      return`<div class="card${keys.length?" win":""}"><b>${esc(g.name)}</b>${keys.length?" 🎉 Gagnante":""}<div>${balls(g,t)}</div><p>Trouvés : ${r.k} numéro(s), ${r.s} étoile(s). Meilleure combinaison : ${r.best}.</p>
 ${keys.length?`<p class="ok">Gains : ${keys.map(k=>`${r.out[k]} × rang ${k}`).join(", ")}</p>${t.g&&keys.every(k=>t.g[k-1]>0)?`<p><b>Total : ${eur(keys.reduce((a,k)=>a+r.out[k]*(t.g[k-1]||0),0))}</b> <span class="mut">(rapport officiel FDJ, hors Étoile+)</span></p>`:'<p class="mut">Montants indisponibles pour ce tirage.</p>'}`:`<p class="mut">Aucun rang gagnant sur ${tot} combinaison(s).</p>`}</div>`}).join("")}
   else h+='<p class="mut">Enregistrez un tirage pour comparer.</p>';
-  // Comparaison entre grilles
-  h+=`<div class="card"><h2>Entre mes grilles</h2>`;
-  if(S.g.length<2)h+='<p class="mut">Ajoutez au moins 2 grilles.</p>';else{
-    const all=S.g.map(g=>g.n),com=all.reduce((a,b)=>a.filter(x=>b.includes(x)));
-    h+=`<p>Numéros communs à toutes : ${com.length?com.join(", "):"aucun"}.</p><table><tr><th></th>${S.g.map((g,i)=>`<th>${i+1}</th>`).join("")}</tr>`;
-    S.g.forEach((a,i)=>{h+=`<tr><th>${i+1}</th>`+S.g.map((b,j)=>`<td>${i===j?"–":a.n.filter(x=>b.n.includes(x)).length}</td>`).join("")+"</tr>"});
-    h+=`</table><p class="mut">Nombre de numéros en commun (1 = ${esc(S.g[0].name)}…).</p>`;
-    const al=[];S.g.forEach((a,i)=>S.g.forEach((b,j)=>{if(j>i){const c=a.n.filter(x=>b.n.includes(x)).length,u=new Set([...a.n,...b.n]).size,ce=a.e.filter(x=>b.e.includes(x)).length;
-      if(c===a.n.length&&c===b.n.length&&ce===a.e.length&&ce===b.e.length)al.push(`${esc(a.name)} et ${esc(b.name)} sont identiques.`);else if(c/u>=.7)al.push(`${esc(a.name)} et ${esc(b.name)} sont très similaires (${c} numéros communs).`)}}));
-    h+=al.map(x=>`<p class="err">⚠ ${x}</p>`).join("");
-    const cnt={};all.flat().forEach(x=>cnt[x]=(cnt[x]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,5);
-    h+=`<p>Les plus joués : ${top.map(([n,c])=>`${n} (${c} grilles)`).join(", ")}.</p>`;
-    S.g.forEach(g=>{const u=g.n.filter(x=>cnt[x]===1);h+=`<p class="mut">Uniques à ${esc(g.name)} : ${u.length?u.join(", "):"aucun"}</p>`})}
-  return h+"</div>"}
+  return h}
 function bars(arr,max,cls){const m=Math.max(1,...Object.values(arr));return`<div class="bars">`+Array.from({length:max},(_,i)=>`<div class="bar ${cls}"><span>${i+1}</span><i style="width:${(arr[i+1]||0)/m*100}%"></i>${arr[i+1]||0}</div>`).join("")+"</div>"}
 function vS(){
   if(!S.g.length&&!S.t.length)return'<p class="mut">Rien à analyser pour l\'instant.</p>';
@@ -120,17 +115,36 @@ function vS(){
     h+=`<div class="card"><h2>Tirages saisis (${S.t.length})</h2><p>Numéros chauds : ${h5.map(([n,c])=>`${n} (${c})`).join(", ")}</p><p>Numéros froids : ${c5.map(([n,c])=>`${n} (${c})`).join(", ")}</p><p>Étoiles chaudes : ${rk(te).slice(0,3).map(([n,c])=>`${n} (${c})`).join(", ")}</p><p class="mut">${st(S.t.map(t=>t.n))}. Chaud ou froid n'a aucune valeur prédictive.</p></div>`}
   return h}
 function vB(){
-  const mise=S.g.reduce((s,g)=>s+combos(g)*2.5*g.times,0),gain=S.g.reduce((s,g)=>s+g.win,0),sol=gain-mise;
-  const rows=S.g.map(g=>`<tr><td>${esc(g.name)}</td><td>${eur(combos(g)*2.5)}</td><td><input type="number" min="1" value="${g.times}" data-f="times" data-id="${g.id}" style="width:60px" aria-label="Fois jouée"></td><td><input type="number" min="0" step="0.01" value="${g.win}" data-f="win" data-id="${g.id}" style="width:80px" aria-label="Gain en euros"></td></tr>`).join("");
-  return`<div class="card"><h2>Bilan</h2>${S.g.length?`<table><tr><th>Grille</th><th>Coût / tirage</th><th>Fois jouée</th><th>Gain (€)</th></tr>${rows}</table>`:'<p class="mut">Aucune grille.</p>'}
-<p>Total misé : <b>${eur(mise)}</b> · Total gagné : <b>${eur(gain)}</b></p><p>Solde : <b class="${sol<0?"err":"ok"}">${eur(sol)}</b></p></div>`}
+  const R=S.g.map(g=>({g,...play(g)}));
+  const mise=R.reduce((a,r)=>a+combos(r.g)*2.5*r.n,0),gain=R.reduce((a,r)=>a+r.w,0),sol=gain-mise;
+  const rows=R.map(r=>`<tr><td>${esc(r.g.name)}</td><td>${eur(combos(r.g)*2.5)}</td><td><input type="date" value="${r.g.since||""}" data-f="since" data-id="${r.g.id}" aria-label="Jouée depuis le"></td><td>${r.n}</td><td>${eur(r.w)}${r.p?` <span class="mut">(+${r.p} en attente)</span>`:""}</td></tr>`).join("");
+  return`<div class="card"><h2>Bilan (tirages du vendredi)</h2>${S.g.length?`<table><tr><th>Grille</th><th>Coût / tirage</th><th>Jouée depuis le</th><th>Fois jouée</th><th>Gain</th></tr>${rows}</table>`:'<p class="mut">Aucune grille.</p>'}
+<p>Total misé : <b>${eur(mise)}</b> · Total gagné : <b>${eur(gain)}</b></p><p>Solde : <b class="${sol<0?"err":"ok"}">${eur(sol)}</b></p><p class="mut">Chaque nouveau tirage du vendredi ajoute 1 à « Fois jouée » et son gain à la grille. « En attente » : montant pas encore publié par la FDJ. Vous pouvez corriger la date de début de chaque grille.</p></div>`}
+let GEN=[],GM="m",GC=3;
+function stats(){const L=[...S.t].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,100),fn={},fe={};L.forEach(t=>{t.n.forEach(x=>fn[x]=(fn[x]||0)+1);t.e.forEach(x=>fe[x]=(fe[x]||0)+1)});
+  const rk=(f,m)=>Array.from({length:m},(_,i)=>i+1).sort((a,b)=>(f[b]||0)-(f[a]||0)||a-b),n=rk(fn,50),e=rk(fe,12);
+  return{hn:n.slice(0,15),cn:n.slice(-15),he:e.slice(0,4),ce:e.slice(-4),k:L.length}}
+const pickR=(p,k)=>{p=[...p];const r=[];while(r.length<k&&p.length)r.push(p.splice(Math.floor(Math.random()*p.length),1)[0]);return r};
+function genGrid(m,st){let n,e;
+  if(m==="h"){n=pickR(st.hn,5);e=pickR(st.he,2)}else if(m==="c"){n=pickR(st.cn,5);e=pickR(st.ce,2)}
+  else{n=pickR(st.hn,3).concat(pickR(st.cn,2));e=pickR(st.he,1).concat(pickR(st.ce,1))}
+  return{n:sorted(n),e:sorted(e)}}
+function genCard(){
+  if(!S.t.length)return'<div class="card"><h2>Générateur selon les stats</h2><p class="mut">Les tirages ne sont pas encore chargés.</p></div>';
+  const st=stats(),B=(a,c)=>sorted(a).map(x=>`<span class="b${c}">${x}</span>`).join("");
+  return`<div class="card"><h2>Générateur selon les stats</h2><p class="mut">Calculé sur les ${st.k} derniers tirages (15 numéros les plus et les moins sortis, 4 étoiles).</p>
+<p>Numéros chauds : ${B(st.hn,"")}</p><p>Numéros froids : ${B(st.cn,"")}</p><p>Étoiles chaudes : ${B(st.he," e")} · froides : ${B(st.ce," e")}</p>
+<div class="row"><label>Style <select id="gm"><option value="m"${GM==="m"?" selected":""}>Mélange (3 chauds + 2 froids)</option><option value="h"${GM==="h"?" selected":""}>Chauds</option><option value="c"${GM==="c"?" selected":""}>Froids</option></select></label>
+<label>Grilles <select id="gc">${[1,2,3,4,5].map(x=>`<option${x===GC?" selected":""}>${x}</option>`).join("")}</select></label></div>
+<button class="btn" data-a="gen">Générer</button>
+${GEN.map((x,i)=>`<div class="card"><div>${balls(x)}</div><button class="btn s" data-a="addgen" data-i="${i}">Ajouter à mes grilles</button></div>`).join("")}
+<p class="mut">Chaud ou froid n'a aucune valeur prédictive : chaque tirage reste aléatoire.</p></div>`}
 function vO(){
-  return`<div class="card"><h2>Générateur aléatoire</h2><div class="row"><label>Numéros <select id="gnn">${[5,6,7,8,9,10].map(x=>`<option>${x}</option>`).join("")}</select></label><label>Étoiles <select id="gne">${[2,3,4,5].map(x=>`<option>${x}</option>`).join("")}</select></label></div>
-<p><label>Exclure (numéros séparés par des espaces) <input id="gx"></label></p><p><label>Forcer (numéros) <input id="gf"></label></p><button class="btn" data-a="gen">Générer</button><div id="gr"></div></div>
+  return`${genCard()}
 <div class="card"><h2>Export / import</h2><textarea id="jx" aria-label="Données JSON"></textarea><button class="btn s" data-a="exj">Exporter JSON</button><button class="btn s" data-a="exc">Exporter CSV (grilles)</button><button class="btn" data-a="imp">Importer le JSON collé</button><p class="mut" id="io">Copiez le texte pour sauvegarder, ou collez un export puis importez.</p></div>
 <div class="card"><h2>Remise à zéro</h2><button class="btn d" data-a="rst">${reset?"Confirmer : tout effacer":"Tout effacer"}</button>${reset?'<button class="btn s" data-a="rno">Annuler</button>':""}</div>`}
 // ---------- Import des tirages ----------
-function mergeT(arr){const d=clean({t:arr}).t;let n=0;d.forEach(x=>{const y=S.t.find(z=>z.d===x.d);if(!y){S.t.push(x);n++}else if(!y.g&&x.g){y.g=x.g;n++}});save();return n}
+function mergeT(arr){const d=clean({t:arr}).t;let n=0;d.forEach(x=>{const y=S.t.find(z=>z.d===x.d);if(!y){S.t.push(x);n++}else if(!y.g&&x.g){y.g=x.g;n++}});fixSince();save();return n}
 function parseCsv(txt){const L=txt.trim().split(/\r?\n/),sep=L[0].includes(";")?";":",",H=L[0].split(sep).map(h=>h.trim().toLowerCase());
   const di=H.findIndex(h=>h.includes("date_de_tirage")||h==="date"),b=[1,2,3,4,5].map(i=>H.indexOf("boule_"+i)),e=[1,2].map(i=>H.indexOf("etoile_"+i));
   if(di<0||b.some(i=>i<0)||e.some(i=>i<0))return null;
@@ -149,17 +163,11 @@ document.addEventListener("click",e=>{
   const a=b.dataset.a,id=b.dataset.id,g=S.g.find(x=>x.id===id);if(!a)return;
   if(a==="edit"){ed=id;selN=[...g.n];selE=[...g.e];msg="";render();scrollTo(0,0)}
   else if(a==="cancel"){ed=null;selN=[];selE=[];render()}
-  else if(a==="dup"){S.g.push({...g,id:uid(),name:g.name+" (copie)"});save();render()}
+  else if(a==="dup"){S.g.push({...g,id:uid(),since:today(),name:g.name+" (copie)"});save();render()}
   else if(a==="del"){S.g=S.g.filter(x=>x.id!==id);save();render()}
   else if(a==="delt"){S.t=S.t.filter(x=>x.id!==id);save();render()}
-  else if(a==="gen"){
-    const nn=+$("#gnn").value,ne=+$("#gne").value,ex=nums($("#gx").value),fo=nums($("#gf").value).filter(x=>x>=1&&x<=50);
-    const pool=Array.from({length:50},(_,i)=>i+1).filter(x=>!ex.includes(x)&&!fo.includes(x));
-    if(fo.length>nn||pool.length<nn-fo.length){$("#gr").innerHTML='<p class="err">Impossible : trop de numéros forcés ou exclus.</p>';return}
-    const pick=(p,k)=>{p=[...p];const r=[];while(r.length<k)r.push(p.splice(Math.floor(Math.random()*p.length),1)[0]);return r};
-    selN=sorted([...new Set(fo)].concat(pick(pool,nn-new Set(fo).size)));selE=sorted(pick(Array.from({length:12},(_,i)=>i+1),ne));
-    $("#gr").innerHTML=`<div>${balls({n:selN,e:selE})}</div><button class="btn s" data-a="use">Utiliser dans une nouvelle grille</button>`}
-  else if(a==="use"){ed=null;tab="g";msg="";render()}
+  else if(a==="gen"){if(!S.t.length)return;GM=$("#gm").value;GC=+$("#gc").value;const st=stats();GEN=Array.from({length:GC},()=>genGrid(GM,st));render()}
+  else if(a==="addgen"){const x=GEN[+b.dataset.i];S.g.push({id:uid(),name:"Générée "+(S.g.length+1),n:x.n,e:x.e,since:today(),times:1,win:0});save();b.disabled=true;b.textContent="Ajoutée ✓"}
   else if(a==="exj")$("#jx").value=JSON.stringify(S,null,1);
   else if(a==="exc")$("#jx").value="nom;numeros;etoiles;combinaisons;mise\n"+S.g.map(g=>[g.name.replace(/;/g,","),g.n.join(" "),g.e.join(" "),combos(g),combos(g)*2.5].join(";")).join("\n");
   else if(a==="imp"){try{const d=clean(JSON.parse($("#jx").value));if(!d.g.length&&!d.t.length)throw 0;S=d;save();$("#io").textContent=`Import réussi : ${d.g.length} grille(s), ${d.t.length} tirage(s).`}catch(x){$("#io").innerHTML='<span class="err">Données invalides, rien n\'a été modifié.</span>'}}
@@ -175,7 +183,7 @@ document.addEventListener("submit",e=>{e.preventDefault();msg="";
     if(selN.length<5||selN.length>10)msg="Choisissez entre 5 et 10 numéros.";else if(selE.length<2||selE.length>5)msg="Choisissez entre 2 et 5 étoiles.";
     if(msg)return render();
     const o={name:$("#gn").value.trim()||"Grille "+(S.g.length+1),n:sorted(selN),e:sorted(selE)};
-    if(ed)Object.assign(S.g.find(g=>g.id===ed),o);else S.g.push({id:uid(),times:1,win:0,...o});
+    if(ed)Object.assign(S.g.find(g=>g.id===ed),o);else S.g.push({id:uid(),times:1,win:0,since:today(),...o});
     ed=null;selN=[];selE=[];save();render()}
   else{
     const n=[...document.querySelectorAll(".tn")].map(i=>+i.value),s=[...document.querySelectorAll(".te")].map(i=>+i.value),d=$("#td").value;
@@ -187,7 +195,7 @@ document.addEventListener("submit",e=>{e.preventDefault();msg="";
 });
 document.addEventListener("change",e=>{const t=e.target;
   if(t.id==="ct"){cd=t.value;render()}
-  if(t.dataset.f){const g=S.g.find(x=>x.id===t.dataset.id);g[t.dataset.f]=Math.max(t.dataset.f==="times"?1:0,+t.value||0);save();const k=tab;render()}});
-load();render();
+  if(t.dataset.f==="since"){const g=S.g.find(x=>x.id===t.dataset.id);if(t.value)g.since=t.value;save();render()}});
+load();fixSince();render();
 fetch("tirages.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&mergeT(Array.isArray(j)?j:j.t||[])>0)render()}).catch(()=>{});
 </script></body></html>
