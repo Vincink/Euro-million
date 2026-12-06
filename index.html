@@ -80,9 +80,10 @@ function vG(){
 <p class="mut">Numéros (5 à 10, de 1 à 50) puis étoiles (2 à 5, de 1 à 12)</p>${picker()}<p id="inf" class="mut">${info()}</p><p class="err" role="alert">${esc(msg)}</p>
 <button class="btn" type="submit">${ed?"Enregistrer":"Ajouter la grille"}</button>${ed?'<button class="btn s" type="button" data-a="cancel">Annuler</button>':""}</form></div>${list}`}
 function vT(){
-  const ni=Array.from({length:5},(_,i)=>`<input class="tn" type="number" min="1" max="50" aria-label="Numéro ${i+1}" style="width:60px">`).join(" "),ei=[1,2].map(i=>`<input class="te" type="number" min="1" max="12" aria-label="Étoile ${i}" style="width:60px">`).join(" ");
+  const L=[...S.t].sort((a,b)=>b.d.localeCompare(a.d))[0];
+  const ni=Array.from({length:5},(_,i)=>`<input class="tn" type="number" min="1" max="50" aria-label="Numéro ${i+1}" value="${L?L.n[i]:""}" style="width:60px">`).join(" "),ei=[1,2].map(i=>`<input class="te" type="number" min="1" max="12" aria-label="Étoile ${i}" value="${L?L.e[i-1]:""}" style="width:60px">`).join(" ");
   const l=[...S.t].sort((a,b)=>b.d.localeCompare(a.d)).map(t=>`<div class="card"><b>${new Date(t.d+"T12:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</b><div>${balls(t)}</div><button class="btn d" data-a="delt" data-id="${t.id}">Supprimer</button></div>`).join("");
-  return`<div class="card"><h2>Saisir un tirage</h2><form id="ft"><label>Date <input type="date" id="td" required></label><p>${ni}</p><p>Étoiles : ${ei}</p><p class="err" role="alert">${esc(msg)}</p><button class="btn" type="submit">Enregistrer le tirage</button></form><p class="mut">Tirages le mardi et le vendredi.</p></div>
+  return`<div class="card"><h2>${L?"Dernier tirage enregistré":"Saisir un tirage"}</h2><form id="ft"><label>Date <input type="date" id="td" required value="${L?L.d:""}"></label><p>${ni}</p><p>Étoiles : ${ei}</p><p class="err" role="alert">${esc(msg)}</p><button class="btn" type="submit">Enregistrer le tirage</button></form><p class="mut">Tirages le mardi et le vendredi.</p></div>
 <div class="card"><h2>Importer</h2><p><input id="tp" placeholder="2 10 16 36 50 + 9 10" aria-label="Tirage collé" style="width:100%"></p><button class="btn s" data-a="fill">Remplir le formulaire</button><button class="btn s" data-a="fetchj">Mettre à jour depuis tirages.json</button><p><textarea id="tc" placeholder="Ou collez ici un CSV de l'historique FDJ" aria-label="CSV FDJ"></textarea></p><button class="btn s" data-a="csv">Importer le CSV</button><p class="mut" id="im" role="status"></p></div>${l||'<p class="mut">Aucun tirage enregistré.</p>'}`}
 function vC(){
   if(!S.g.length)return'<p class="mut">Ajoutez d\'abord des grilles.</p>';
@@ -188,4 +189,5 @@ document.addEventListener("change",e=>{const t=e.target;
   if(t.id==="ct"){cd=t.value;render()}
   if(t.dataset.f){const g=S.g.find(x=>x.id===t.dataset.id);g[t.dataset.f]=Math.max(t.dataset.f==="times"?1:0,+t.value||0);save();const k=tab;render()}});
 load();render();
+fetch("tirages.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j&&mergeT(Array.isArray(j)?j:j.t||[])>0)render()}).catch(()=>{});
 </script></body></html>
