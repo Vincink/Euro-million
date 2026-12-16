@@ -72,9 +72,9 @@ function tot(g,t){const r=dist(g,t),ks=Object.keys(r.out).map(Number);if(!ks.len
 function play(g){const ds=S.t.filter(t=>isFri(t.d)&&g.since&&t.d>=g.since);let w=0,p=0;ds.forEach(t=>{const x=tot(g,t);x.ok?w+=x.sum:p++});return{n:ds.length,w,p}}
 const hasWin=(g,t)=>Object.keys(dist(g,t).out).length>0;
 // ---------- Interface ----------
-const TABS={g:"Grilles",t:"Tirages",c:"Comparer",s:"Stats",b:"Bilan",o:"Outils"};
+const TABS={g:"Grilles",t:"Tirages",c:"Comparer",s:"Stats",p:"Probabilités",b:"Bilan",o:"Outils"};
 function nav(){const L=[...S.t].sort((a,b)=>b.d.localeCompare(a.d))[0],w=L&&S.g.some(g=>hasWin(g,L));$("#nav").innerHTML=Object.entries(TABS).map(([k,v])=>`<button role="tab" aria-selected="${k===tab}" data-t="${k}">${v}${k==="c"&&w?" 🏆":""}</button>`).join("")}
-function render(){nav();$("#v").innerHTML=({g:vG,t:vT,c:vC,s:vS,b:vB,o:vO})[tab]();
+function render(){nav();$("#v").innerHTML=({g:vG,t:vT,c:vC,s:vS,p:vP,b:vB,o:vO})[tab]();
   if(!stor)$("#v").insertAdjacentHTML("afterbegin",'<p class="err">Stockage local indisponible : vos données ne seront pas conservées. Utilisez l\'export dans Outils.</p>')}
 function picker(){return `<div class="pk" id="pn">${Array.from({length:50},(_,i)=>`<button type="button" data-n="${i+1}" aria-pressed="${selN.includes(i+1)}">${i+1}</button>`).join("")}</div>
 <div class="pk st" id="pe">${Array.from({length:12},(_,i)=>`<button type="button" data-e="${i+1}" aria-pressed="${selE.includes(i+1)}">${i+1}</button>`).join("")}</div>`}
@@ -120,6 +120,26 @@ function vB(){
   const rows=R.map(r=>`<tr><td>${esc(r.g.name)}</td><td>${eur(combos(r.g)*2.5)}</td><td><input type="date" value="${r.g.since||""}" data-f="since" data-id="${r.g.id}" aria-label="Jouée depuis le"></td><td>${r.n}</td><td>${eur(r.w)}${r.p?` <span class="mut">(+${r.p} en attente)</span>`:""}</td></tr>`).join("");
   return`<div class="card"><h2>Bilan (tirages du vendredi)</h2>${S.g.length?`<table><tr><th>Grille</th><th>Coût / tirage</th><th>Jouée depuis le</th><th>Fois jouée</th><th>Gain</th></tr>${rows}</table>`:'<p class="mut">Aucune grille.</p>'}
 <p>Total misé : <b>${eur(mise)}</b> · Total gagné : <b>${eur(gain)}</b></p><p>Solde : <b class="${sol<0?"err":"ok"}">${eur(sol)}</b></p><p class="mut">Chaque nouveau tirage du vendredi ajoute 1 à « Fois jouée » et son gain à la grille. « En attente » : montant pas encore publié par la FDJ. Vous pouvez corriger la date de début de chaque grille.</p></div>`}
+// ---------- Probabilités ----------
+const oneIn=p=>{const x=1/p;return"1 sur "+x.toLocaleString("fr-FR",{maximumFractionDigits:x<100?1:0})};
+function pWin(n,e){let w=0;for(let k=0;k<=5;k++)for(let s=0;s<=2;s++){let ok=false;
+  for(let a=0;a<=5&&!ok;a++)for(let b=0;b<=2;b++)if(RANKS[a+"+"+b]&&C(k,a)*C(n-k,5-a)*C(s,b)*C(e-s,2-b)>0){ok=true;break}
+  if(ok)w+=C(5,k)*C(45,n-k)/C(50,n)*C(2,s)*C(10,e-s)/C(12,e)}return w}
+function vP(){
+  const T=C(50,5)*C(12,2);
+  const rows=Object.entries(RANKS).sort((a,b)=>a[1]-b[1]).map(([k,r])=>{const[a,b]=k.split("+").map(Number);return`<tr><td>${r}</td><td>${a} + ${b}</td><td>${oneIn(C(5,a)*C(45,5-a)*C(2,b)*C(10,2-b)/T)}</td></tr>`}).join("");
+  const gr=S.g.map(g=>{const p=pWin(g.n.length,g.e.length);return`<tr><td>${esc(g.name)}</td><td>${g.n.length} n. + ${g.e.length} é.</td><td>${combos(g)}</td><td>${eur(combos(g)*2.5)}</td><td>${(p*100).toFixed(1)} % (${oneIn(p)})</td></tr>`}).join("");
+  const N=S.t.length;let fr='<p class="mut">Aucun tirage chargé.</p>';
+  if(N){const fn={},fe={};S.t.forEach(t=>{t.n.forEach(x=>fn[x]=(fn[x]||0)+1);t.e.forEach(x=>fe[x]=(fe[x]||0)+1)});
+    const en=N*5/50,ee=N*2/12;let cn=0,ce=0;for(let i=1;i<=50;i++)cn+=((fn[i]||0)-en)**2/en;for(let i=1;i<=12;i++)ce+=((fe[i]||0)-ee)**2/ee;
+    const rk=(f,m)=>Array.from({length:m},(_,i)=>i+1).sort((a,b)=>(f[b]||0)-(f[a]||0)||a-b),tn=rk(fn,50),te=rk(fe,12),fm=(o,a)=>a.map(x=>`${x} (${o[x]||0})`).join(", "),v=(c,k)=>c<k?"compatible avec le hasard":"s'écarte du hasard, à examiner";
+    fr=`<p>Sur ${N} tirages, chaque numéro devrait sortir environ ${en.toFixed(0)} fois et chaque étoile environ ${ee.toFixed(0)} fois.</p>
+<p>Numéros les plus sortis : ${fm(fn,tn.slice(0,5))}<br>Numéros les moins sortis : ${fm(fn,tn.slice(-5).reverse())}</p>
+<p>Étoiles les plus sorties : ${fm(fe,te.slice(0,3))}<br>Étoiles les moins sorties : ${fm(fe,te.slice(-3).reverse())}</p>
+<p>Test du khi-deux : numéros ${cn.toFixed(1)} (seuil 66,3) : ${v(cn,66.34)} ; étoiles ${ce.toFixed(1)} (seuil 19,7) : ${v(ce,19.68)}.</p>`}
+  return`<div class="card"><h2>Chances de gagner, grille simple</h2><table><tr><th>Rang</th><th>Combinaison</th><th>Chance</th></tr>${rows}</table><p>Chance de gagner un rang quelconque : <b>${(pWin(5,2)*100).toFixed(1)} %</b> (${oneIn(pWin(5,2))}).</p></div>
+<div class="card"><h2>Mes grilles</h2>${S.g.length?`<table><tr><th>Grille</th><th>Format</th><th>Combinaisons</th><th>Coût / tirage</th><th>Au moins un gain</th></tr>${gr}</table>`:'<p class="mut">Aucune grille.</p>'}<p class="mut">Plus de combinaisons augmente la chance, et le coût dans la même proportion. Les numéros choisis ne changent rien.</p></div>
+<div class="card"><h2>Fréquences observées</h2>${fr}<p class="mut">Ces chiffres décrivent le passé. La probabilité de chaque numéro reste 10 % par tirage (5 sur 50) et celle de chaque étoile 16,7 % (2 sur 12) : les tirages précédents n'influencent pas le suivant.</p></div>`}
 let GEN=[],GM="m",GC=3;
 function stats(){const L=[...S.t].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,100),fn={},fe={};L.forEach(t=>{t.n.forEach(x=>fn[x]=(fn[x]||0)+1);t.e.forEach(x=>fe[x]=(fe[x]||0)+1)});
   const rk=(f,m)=>Array.from({length:m},(_,i)=>i+1).sort((a,b)=>(f[b]||0)-(f[a]||0)||a-b),n=rk(fn,50),e=rk(fe,12);
